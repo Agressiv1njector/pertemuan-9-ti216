@@ -6,7 +6,7 @@
 
 ---
 
-## ⚡ Ringkasan 1 menit (untuk yang sudah paham)
+## Ringkasan 1 menit (untuk yang sudah paham)
 
 Setelah ZIP diekstrak di dalam VM Ubuntu, cukup 3 perintah:
 
