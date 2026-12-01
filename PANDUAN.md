@@ -156,7 +156,7 @@ curl -s -o /dev/null -w '%{http_code}\n' https://ubuntu.com   # harus 200
 
 ---
 
-## 5. Download paket tugas ke dalam VM (git clone — TANPA unzip)
+## 5. Download paket tugas ke dalam VM
 
 Pastikan VM punya internet, lalu jalankan di terminal VM:
 

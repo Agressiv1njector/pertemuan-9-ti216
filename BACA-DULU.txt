@@ -10,7 +10,7 @@
    - Tool di paket ini sengaja rentan. Jangan diekspos ke internet/publik.
 
 
- CARA DOWNLOAD (git clone - TANPA unzip)
+ CARA DOWNLOAD
    cd ~
    git clone https://github.com/Agressiv1njector/pertemuan-9-ti216.git
    cd pertemuan-9-ti216

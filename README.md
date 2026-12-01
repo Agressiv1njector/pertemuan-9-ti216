@@ -2,7 +2,7 @@
 
 Reproduksi `php2shell` & `react2shell` dalam container Docker.
 
-## Download (git clone — TANPA unzip)
+## Download
 
 ```bash
 cd ~
