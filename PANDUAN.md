@@ -1,4 +1,4 @@
-# Panduan Mulai dari Nol — VMware / VirtualBox → Docker → Tugas Pertemuan 9
+# Panduan Praktikum — VMware / VirtualBox → Docker → Tugas Pertemuan 9
 
 **Untuk:** Mahasiswa yang belum punya Docker/Linux dan ingin mengerjakan tugas dari komputer kosong.  
 **Output akhir:** Kedua lab (`php2shell`, `react2shell`) berjalan di dalam VM, bukti terekumpul, dan lembar jawaban siap dikumpulkan.  
@@ -462,7 +462,7 @@ Output contoh:
 uid=0(root) gid=0(root) groups=0(root),0(root),...
 ```
 
-**Langkah 2 — buat payload sendiri (dari nol, agar paham)**
+**Langkah 2 — buat payload sendiri (agar paham)**
 
 Salin blok berikut ke terminal VM (ini isi `manual-rce.sh`, ditampilkan utuh supaya terlihat prosesnya):
 
