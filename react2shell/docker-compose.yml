@@ -1,0 +1,18 @@
+# Tugas Pertemuan 9 - Lab 2: react2shell (CVE-2025-55182)
+# SENGAJA VULNERABLE: Next.js 15.5.6 + React 19.2.0 (App Router)
+# Jalankan: docker compose up -d --build
+# Web: http://127.0.0.1:3005/
+services:
+  nextjs-vuln:
+    build: ./app
+    container_name: tugas9-react2shell
+    ports:
+      - "3005:3000"
+    environment:
+      NODE_ENV: development
+      NEXT_TELEMETRY_DISABLED: "1"
+    volumes:
+      - ./app:/app
+      - /app/node_modules
+    command: npm run dev -- -H 0.0.0.0
+    restart: unless-stopped

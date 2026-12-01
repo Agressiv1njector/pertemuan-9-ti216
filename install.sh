@@ -1,0 +1,221 @@
+#!/usr/bin/env bash
+# =====================================================================
+# install.sh -- Paket Tugas Pertemuan 9 (php2shell + react2shell)
+# Jalankan di dalam VM Ubuntu:   bash install.sh
+#
+# Perintah:
+#   ./install.sh                 -> install dependency + jalankan LAB 1 & 2
+#   ./install.sh --lab-1         -> hanya LAB 1 (php2shell, port 8090)
+#   ./install.sh --lab-2         -> hanya LAB 2 (react2shell, port 3005)
+#   ./install.sh --all           -> LAB 1 & 2
+#   ./install.sh --force         -> RESET: hapus container/volume/image lab,
+#                                   rebuild tanpa cache, install ulang dependency
+#   ./install.sh --no-test       -> hanya jalankan container, tanpa uji otomatis
+#   ./install.sh --down          -> matikan/hapus SEMUA container lab (docker compose down)
+#   ./install.sh --help          -> tampilkan bantuan
+#
+# Gabungan boleh, contoh:  ./install.sh --lab-2 --force
+# =====================================================================
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+RUN_LAB1=0
+RUN_LAB2=0
+FORCE=0
+RUN_TEST=1
+SHOW_HELP=0
+DOWN=0
+
+# ------------------------------------------------------------------ warna
+if [ -t 1 ]; then
+  C_G=$'\033[32m'; C_Y=$'\033[33m'; C_R=$'\033[31m'; C_B=$'\033[1m'; C_0=$'\033[0m'
+else
+  C_G=""; C_Y=""; C_R=""; C_B=""; C_0=""
+fi
+ok()   { echo "  ${C_G}[OK]${C_0}   $*"; }
+info() { echo "  ${C_B}[..]${C_0}   $*"; }
+warn() { echo "  ${C_Y}[!]${C_0}    $*"; }
+err()  { echo "  ${C_R}[FAIL]${C_0} $*" >&2; }
+die()  { err "$*"; exit 1; }
+
+# ------------------------------------------------------------------ help
+usage() {
+  sed -n '3,16p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+# ------------------------------------------------------------------ arg
+for arg in "$@"; do
+  case "$arg" in
+    --lab-1|-1) RUN_LAB1=1 ;;
+    --lab-2|-2) RUN_LAB2=1 ;;
+    --all|-a)   RUN_LAB1=1; RUN_LAB2=1 ;;
+    --force|-f) FORCE=1 ;;
+    --no-test)  RUN_TEST=0 ;;
+    --down|-d)  DOWN=1 ;;
+    --help|-h)  SHOW_HELP=1 ;;
+    *) die "Argumen tidak dikenal: $arg (lihat --help)" ;;
+  esac
+done
+[ "$SHOW_HELP" = 1 ] && { usage; exit 0; }
+# default: semua lab
+[ "$RUN_LAB1" = 0 ] && [ "$RUN_LAB2" = 0 ] && { RUN_LAB1=1; RUN_LAB2=1; }
+
+# Mendukung 2 posisi: di root paket (berisi tugas-9/) atau di dalam tugas-9/
+if [ -d "$SCRIPT_DIR/php2shell" ]; then
+  LAB1="$SCRIPT_DIR/php2shell"; LAB2="$SCRIPT_DIR/react2shell"
+elif [ -d "$SCRIPT_DIR/tugas-9/php2shell" ]; then
+  LAB1="$SCRIPT_DIR/tugas-9/php2shell"; LAB2="$SCRIPT_DIR/tugas-9/react2shell"
+else
+  die "Folder lab tidak ditemukan di $SCRIPT_DIR (install.sh harus di root paket atau folder tugas-9/)"
+fi
+
+# ------------------------------------------------------------------ --down
+if [ "$DOWN" = 1 ]; then
+  echo "================================================================"
+  echo " ${C_B}MATIKAN SEMUA LAB${C_0}"
+  echo "================================================================"
+  SUDO_D=(); [[ $EUID -ne 0 ]] && SUDO_D=(sudo)
+  DC=()
+  if ! docker info >/dev/null 2>&1; then
+    DC=("${SUDO_D[@]}")
+    warn "hak docker belum aktif -> memakai 'sudo docker' sementara"
+  fi
+  for dir in "$LAB1" "$LAB2"; do
+    name="$(basename "$dir")"
+    info "Mematikan $name ($dir) ..."
+    if (cd "$dir" && "${DC[@]}" docker compose down -v --remove-orphans >/dev/null 2>&1); then
+      ok "$name mati"
+    else
+      warn "$name gagal dimatikan (mungkin memang sudah mati)"
+    fi
+  done
+  echo
+  info "Container tersisa (jika ada):"
+  "${DC[@]}" docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}' 2>/dev/null | sed 's/^/    /' || true
+  ok "Selesai — semua container lab dimatikan."
+  exit 0
+fi
+
+# ------------------------------------------------------------------ sudo
+if [[ $EUID -eq 0 ]]; then SUDO=(); else SUDO=(sudo); fi
+USER_NAME="${SUDO_USER:-$USER}"
+
+echo "================================================================"
+echo " ${C_B}INSTALL TUGAS PERTEMUAN 9${C_0}"
+echo " Lab1: php2shell (:8090)  |  Lab 2: react2shell (:3005)"
+echo " Mode: lab1=$RUN_LAB1 lab2=$RUN_LAB2 force=$FORCE test=$RUN_TEST"
+echo "================================================================"
+
+# ------------------------------------------------------- 1. dependency
+echo
+info "1/6  Install dependency sistem (butuh internet)..."
+"${SUDO[@]}" apt-get update -qq || die "apt update gagal - cek koneksi internet VM"
+DEBIAN_FRONTEND=noninteractive "${SUDO[@]}" apt-get install -y -qq \
+  ca-certificates curl git unzip python3 python3-requests \
+  apt-transport-https gnupg >/dev/null || die "install paket dasar gagal"
+ok "paket dasar terpasang (python3-requests: $(python3 -c 'import requests;print(requests.__version__)'))"
+
+info "2/6  Install Docker Engine..."
+if ! command -v docker >/dev/null 2>&1; then
+  if ! "${SUDO[@]}" apt-get install -y -qq docker.io >/dev/null 2>&1; then
+    warn "apt docker.io gagal -> memakai installer resmi get.docker.com"
+    curl -fsSL https://get.docker.com | "${SUDO[@]}" sh >/dev/null || die "install Docker gagal"
+  fi
+  ok "Docker terpasang: $(docker --version)"
+else
+  ok "Docker sudah ada: $(docker --version)"
+fi
+
+info "3/6  Install Docker Compose plugin..."
+if ! docker compose version >/dev/null 2>&1; then
+  "${SUDO[@]}" apt-get install -y -qq docker-compose-plugin docker-buildx-plugin >/dev/null 2>&1 || true
+fi
+if docker compose version >/dev/null 2>&1; then
+  ok "$(docker compose version --short 2>/dev/null || echo 'docker compose OK')"
+elif command -v docker-compose >/dev/null 2>&1; then
+  warn "pakai 'docker-compose' (v2 standalone) karena plugin 'docker compose' tidak ada"
+else
+  die "Docker Compose tidak tersedia - jalankan: ${SUDO[*]} apt install docker-compose-plugin"
+fi
+
+info "4/6  Aktifkan service docker + grup user..."
+"${SUDO[@]}" systemctl enable --now docker >/dev/null 2>&1 || true
+if id -nG "$USER_NAME" | grep -qw docker; then
+  ok "$USER_NAME sudah dalam grup docker"
+else
+  "${SUDO[@]}" usermod -aG docker "$USER_NAME"
+  warn "$USER_NAME ditambahkan ke grup docker -> relogin diperlukan agar 'docker info' jalan"
+fi
+
+# Docker CLI tanpa grup docker (belum relogin) -> pakai sudo sementara
+DC_PREFIX=()
+if ! docker info >/dev/null 2>&1; then
+  if [[ $EUID -ne 0 ]]; then
+    DC_PREFIX=(sudo)
+    warn "hak docker belum aktif di shell ini -> memakai 'sudo docker' sementara (relogin untuk permanen)"
+  else
+    die "docker daemon tidak jalan - cek: sudo systemctl status docker"
+  fi
+fi
+
+compose() { (cd "$1" && "${DC_PREFIX[@]}" docker compose "${@:2}"); }
+
+info "5/6  Verifikasi environment..."
+"${DC_PREFIX[@]}" docker info --format '    Docker daemon: {{.ServerVersion}}' >/dev/null 2>&1 && ok "Docker daemon aktif" || die "Docker daemon tidak bisa diakses"
+python3 -c "import requests" 2>/dev/null && ok "python requests siap" || die "requests tidak ada - jalankan: ${SUDO[*]} apt install python3-requests"
+[ -f "$LAB1/docker-compose.yml" ] || die "docker-compose.php2shell tidak ditemukan di $LAB1"
+[ -f "$LAB2/docker-compose.yml" ] || die "docker-compose react2shell tidak ditemukan di $LAB2"
+ok "struktur paket valid"
+
+# ------------------------------------------------------- 2. jalankan lab
+run_lab() {
+  local name="$1" dir="$2" url="$3" testdir="$4" testname="$5" marker="$6"
+  echo
+  info "6/6  Menyiapkan $name ..."
+  if [ "$FORCE" = 1 ]; then
+    info "     --force: reset container/volume/image lab ini"
+    (cd "$dir" && "${DC_PREFIX[@]}" docker compose down -v --rmi local --remove-orphans >/dev/null 2>&1) || true
+    rm -f "$dir"/.shell_history "$dir"/output_*.txt 2>/dev/null || true
+  fi
+  compose "$dir" up -d --build --force-recreate || die "$name gagal dibangun - cek log: cd $dir && docker compose logs"
+  compose "$dir" ps | sed 's/^/    /'
+
+  # tunggu siap
+  for i in $(seq 1 120); do
+    code=$(curl -s -o /dev/null -w '%{http_code}' "$url" 2>/dev/null || echo 000)
+    [ "$code" = "200" ] && { ok "$name siap di $url (setelah ${i}s)"; break; }
+    [ "$i" -eq 120 ] && die "$name tidak siap dalam 120 detik"
+    sleep 1
+  done
+  sleep 2
+
+  if [ "$RUN_TEST" = 1 ]; then
+    info "     Uji otomatis ..."
+    (cd "$testdir" && "./$testname" >/dev/null 2>&1) || warn "skrip uji selesai dengan peringatan - periksa evidence"
+    if grep -q "$marker" "$testdir/evidence"/*-hasil-uji.txt 2>/dev/null; then
+      ok "BUKTI OK -> $marker"
+      grep -m1 "$marker" "$testdir/evidence"/*-hasil-uji.txt | sed 's/^/         /'
+    else
+      warn "marker '$marker' tidak ditemukan - lihat $testdir/evidence/*-hasil-uji.txt"
+    fi
+  fi
+  ok "$name selesai. Buka: $url"
+}
+
+[ "$RUN_LAB1" = 1 ] && run_lab "LAB 1 php2shell"  "$LAB1" "http://127.0.0.1:8090/" "$LAB1" "test-php2shell.sh" "RCE CONFIRMED"
+[ "$RUN_LAB2" = 1 ] && run_lab "LAB 2 react2shell" "$LAB2" "http://127.0.0.1:3005/"          "$LAB2" "test-react2shell.sh" "uid=0(root)"
+
+# ------------------------------------------------------- 3. ringkasan
+echo
+echo "================================================================"
+echo " ${C_G}SELESAI${C_0} - langkah berikutnya:"
+echo "================================================================"
+echo " • Bukti uji tersimpan di:"
+echo "     $LAB1/evidence/php2shell-hasil-uji.txt"
+echo "     $LAB2/evidence/react2shell-hasil-uji.txt"
+echo " • Tool php2shell: $LAB1/tools/php2shell.py (exploit / shell / scan)"
+echo " • Isi lembar jawaban: cp LEMBAR-JAWABAN.md LEMBAR-JAWABAN-<NIM>.md"
+echo " • Matikan lab: cd tugas-9/<lab> && docker compose down -v"
+echo " • Reset total:  ./install.sh --force"
+echo "================================================================"

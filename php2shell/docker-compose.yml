@@ -1,0 +1,13 @@
+# Tugas Pertemuan 9 - Lab 1: php2shell (CVE-2026-109619)
+# Session upload progress poisoning + LFI -> RCE / shell
+# Jalankan: docker compose up -d --build
+# Web : http://127.0.0.1:8090/
+services:
+  php2shell:
+    build: .
+    container_name: tugas9-php2shell
+    ports:
+      - "8090:80"
+    volumes:
+      - ./www:/var/www/html
+    restart: unless-stopped
