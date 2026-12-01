@@ -61,13 +61,11 @@ done
 # default: semua lab
 [ "$RUN_LAB1" = 0 ] && [ "$RUN_LAB2" = 0 ] && { RUN_LAB1=1; RUN_LAB2=1; }
 
-# Mendukung 2 posisi: di root paket (berisi tugas-9/) atau di dalam tugas-9/
+# Folder lab: root repo hasil git clone (pertemuan-9-ti216)
 if [ -d "$SCRIPT_DIR/php2shell" ]; then
   LAB1="$SCRIPT_DIR/php2shell"; LAB2="$SCRIPT_DIR/react2shell"
-elif [ -d "$SCRIPT_DIR/tugas-9/php2shell" ]; then
-  LAB1="$SCRIPT_DIR/tugas-9/php2shell"; LAB2="$SCRIPT_DIR/tugas-9/react2shell"
 else
-  die "Folder lab tidak ditemukan di $SCRIPT_DIR (install.sh harus di root paket atau folder tugas-9/)"
+  die "Folder lab tidak ditemukan di $SCRIPT_DIR (install.sh harus di root pertemuan-9-ti216)"
 fi
 
 # ------------------------------------------------------------------ --down
@@ -112,7 +110,7 @@ echo
 info "1/6  Install dependency sistem (butuh internet)..."
 "${SUDO[@]}" apt-get update -qq || die "apt update gagal - cek koneksi internet VM"
 DEBIAN_FRONTEND=noninteractive "${SUDO[@]}" apt-get install -y -qq \
-  ca-certificates curl git unzip python3 python3-requests \
+  ca-certificates curl git python3 python3-requests \
   apt-transport-https gnupg >/dev/null || die "install paket dasar gagal"
 ok "paket dasar terpasang (python3-requests: $(python3 -c 'import requests;print(requests.__version__)'))"
 
@@ -216,6 +214,6 @@ echo "     $LAB1/evidence/php2shell-hasil-uji.txt"
 echo "     $LAB2/evidence/react2shell-hasil-uji.txt"
 echo " • Tool php2shell: $LAB1/tools/php2shell.py (exploit / shell / scan)"
 echo " • Isi lembar jawaban: cp LEMBAR-JAWABAN.md LEMBAR-JAWABAN-<NIM>.md"
-echo " • Matikan lab: cd tugas-9/<lab> && docker compose down -v"
+echo " • Matikan lab: bash install.sh --down   (atau cd <lab> && docker compose down -v)"
 echo " • Reset total:  ./install.sh --force"
 echo "================================================================"

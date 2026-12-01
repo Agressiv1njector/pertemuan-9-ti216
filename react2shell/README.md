@@ -26,7 +26,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3005/   # 200
 ./manual-rce.sh "cat /etc/hostname"
 ```
 
-Script membangun body multipart RSC (`Next-Action: x` + `_response._prefix`), mengirimnya dengan `curl --data-binary`, lalu mendecode base64 dari header `X-Action-Redirect`. Contoh isi `manual-rce.sh` (blok langkah 2) juga ditampilkan utuh di `../PANDUAN-MULAI-DARI-NOL.md` bagian 8.2.
+Script membangun body multipart RSC (`Next-Action: x` + `_response._prefix`), mengirimnya dengan `curl --data-binary`, lalu mendecode base64 dari header `X-Action-Redirect`. Contoh isi `manual-rce.sh` (blok langkah 2) juga ditampilkan utuh di [`../PANDUAN.md`](../PANDUAN.md) bagian 8.2.
 
 ### Cara 2 — dengan tool `react2shell.py`
 

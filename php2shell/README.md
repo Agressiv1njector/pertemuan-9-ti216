@@ -84,7 +84,7 @@ Output mengandung `uid=33(www-data)`.
 
 - Port `8090` di `docker-compose.yml`.
 - Session dir dibuat di image (`/var/lib/php/sessions`, owner www-data).
-- Tool dimodifikasi: endpoint multipart default `/view.php` (bukan `/upload.php`) agar tidak ada file upload di lab.
+- Tool disesuaikan: endpoint multipart dan LFI keduanya `/view.php`.
 - Fix upstream: upgrade PHP ≥ 8.4.27 **atau** `session.upload_progress.enabled=0`.
 
 ## Membersihkan
