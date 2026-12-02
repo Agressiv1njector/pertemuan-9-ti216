@@ -128,9 +128,17 @@ echo
 info "1/6  Install dependency sistem (butuh internet)..."
 "${SUDO[@]}" apt-get update -qq || die "apt update gagal - cek koneksi internet VM"
 DEBIAN_FRONTEND=noninteractive "${SUDO[@]}" apt-get install -y -qq \
-  ca-certificates curl git python3 python3-requests \
+  ca-certificates curl git python3 python3-pip python3-requests python3-urllib3 \
   apt-transport-https gnupg >/dev/null || die "install paket dasar gagal"
-ok "paket dasar terpasang (python3-requests: $(python3 -c 'import requests;print(requests.__version__)'))"
+
+# Pastikan modul Python yang dipakai kedua tool tersedia (apt dulu, pip sebagai fallback)
+if ! python3 -c 'import requests, urllib3' 2>/dev/null; then
+  warn "modul requests/urllib3 belum ada -> pip install ..."
+  "${SUDO[@]}" python3 -m pip install --quiet --break-system-packages requests urllib3 2>/dev/null \
+    || python3 -m pip install --quiet --user --break-system-packages requests urllib3 2>/dev/null \
+    || die "gagal install requests/urllib3 lewat pip"
+fi
+ok "paket dasar terpasang (requests: $(python3 -c 'import requests;print(requests.__version__)'))"
 
 info "2/6  Install Docker Engine..."
 if ! command -v docker >/dev/null 2>&1; then
@@ -193,7 +201,7 @@ compose() { (cd "$1" && "${DC_PREFIX[@]}" "${COMPOSE[@]}" "${@:2}"); }
 
 info "5/6  Verifikasi environment..."
 "${DC_PREFIX[@]}" docker info --format '    Docker daemon: {{.ServerVersion}}' >/dev/null 2>&1 && ok "Docker daemon aktif" || die "Docker daemon tidak bisa diakses"
-python3 -c "import requests" 2>/dev/null && ok "python requests siap" || die "requests tidak ada - jalankan: ${SUDO[*]} apt install python3-requests"
+python3 -c "import requests, urllib3" 2>/dev/null && ok "python requests + urllib3 siap" || die "modul python belum ada - jalankan: ${SUDO[*]} apt install python3-requests python3-urllib3"
 [ -f "$LAB1/docker-compose.yml" ] || die "docker-compose.php2shell tidak ditemukan di $LAB1"
 [ -f "$LAB2/docker-compose.yml" ] || die "docker-compose react2shell tidak ditemukan di $LAB2"
 ok "struktur paket valid"
