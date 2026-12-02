@@ -142,16 +142,16 @@ if [ "$NEED_BASE" = 0 ] && [ "$FORCE" = 0 ]; then
 else
   echo
   info "1/6  Install dependency sistem (butuh internet)..."
-  "${SUDO[@]}" apt-get update -qq || die "apt update gagal - cek koneksi internet VM"
-  DEBIAN_FRONTEND=noninteractive "${SUDO[@]}" apt-get install -y -qq \
+  "${SUDO[@]}" apt-get update || die "apt update gagal - cek koneksi internet VM"
+  DEBIAN_FRONTEND=noninteractive "${SUDO[@]}" apt-get install -y \
     ca-certificates curl git python3 python3-pip python3-requests python3-urllib3 \
-    apt-transport-https gnupg >/dev/null || die "install paket dasar gagal"
+    apt-transport-https gnupg || die "install paket dasar gagal"
 
   # Pastikan modul Python yang dipakai kedua tool tersedia (apt dulu, pip sebagai fallback)
   if ! python3 -c 'import requests, urllib3' 2>/dev/null; then
     warn "modul requests/urllib3 belum ada -> pip install ..."
-    "${SUDO[@]}" python3 -m pip install --quiet --break-system-packages requests urllib3 2>/dev/null \
-      || python3 -m pip install --quiet --user --break-system-packages requests urllib3 2>/dev/null \
+    "${SUDO[@]}" python3 -m pip install --break-system-packages requests urllib3 \
+      || python3 -m pip install --user --break-system-packages requests urllib3 \
       || die "gagal install requests/urllib3 lewat pip"
   fi
   ok "1/6  Dependency sistem terpasang (requests: $(python3 -c 'import requests;print(requests.__version__)'))"
@@ -161,9 +161,9 @@ info "2/6  Docker Engine..."
 if [ "$HAVE_DOCKER" = 1 ] && [ "$FORCE" = 0 ]; then
   ok "2/6  Docker sudah terpasang -> dilewati"
 elif ! command -v docker >/dev/null 2>&1; then
-  if ! "${SUDO[@]}" apt-get install -y -qq docker.io >/dev/null 2>&1; then
+  if ! "${SUDO[@]}" apt-get install -y docker.io; then
     warn "apt docker.io gagal -> memakai installer resmi get.docker.com"
-    curl -fsSL https://get.docker.com | "${SUDO[@]}" sh >/dev/null || die "install Docker gagal"
+    curl -fsSL https://get.docker.com | "${SUDO[@]}" sh || die "install Docker gagal"
   fi
   ok "Docker terpasang: $(docker --version)"
 else
@@ -175,20 +175,20 @@ if [ "$HAVE_COMPOSE" = 1 ] && [ "$FORCE" = 0 ]; then
   ok "3/6  Compose sudah tersedia (${COMPOSE[*]}) -> dilewati"
 elif ! detect_compose; then
   info "     coba: apt install docker-compose-plugin ..."
-  "${SUDO[@]}" apt-get install -y -qq docker-compose-plugin docker-buildx-plugin >/dev/null 2>&1 || true
+  "${SUDO[@]}" apt-get install -y docker-compose-plugin docker-buildx-plugin || true
 fi
 if ! detect_compose; then
   info "     plugin gagal -> coba: apt install docker-compose ..."
-  "${SUDO[@]}" apt-get install -y -qq docker-compose >/dev/null 2>&1 || true
+  "${SUDO[@]}" apt-get install -y docker-compose || true
 fi
 if ! detect_compose; then
   info "     apt gagal -> unduh binary standalone docker-compose ..."
   VER=$(curl -fsSL https://api.github.com/repos/docker/compose/releases/latest 2>/dev/null \
         | grep -m1 '"tag_name"' | sed 's/.*"v\([^"]*\)".*/\1/' || true)
   if [ -n "${VER:-}" ]; then
-    curl -fsSL "https://github.com/docker/compose/releases/download/v${VER}/docker-compose-$(uname -s)-$(uname -m)" \
-      -o /tmp/opencode-docker-compose 2>/dev/null \
-      && "${SUDO[@]}" install -m 755 /tmp/opencode-docker-compose /usr/local/bin/docker-compose 2>/dev/null \
+    curl -fL "https://github.com/docker/compose/releases/download/v${VER}/docker-compose-$(uname -s)-$(uname -m)" \
+      -o /tmp/opencode-docker-compose \
+      && "${SUDO[@]}" install -m 755 /tmp/opencode-docker-compose /usr/local/bin/docker-compose \
       && rm -f /tmp/opencode-docker-compose || true
   fi
 fi
@@ -255,7 +255,7 @@ run_lab() {
 
   if [ "$RUN_TEST" = 1 ]; then
     info "     Uji otomatis ..."
-    (cd "$testdir" && "./$testname" >/dev/null 2>&1) || warn "skrip uji selesai dengan peringatan - periksa evidence"
+    (cd "$testdir" && "./$testname") || warn "skrip uji selesai dengan peringatan - periksa evidence"
     if grep -q "$marker" "$testdir/evidence"/*-hasil-uji.txt 2>/dev/null; then
       ok "BUKTI OK -> $marker"
       grep -m1 "$marker" "$testdir/evidence"/*-hasil-uji.txt | sed 's/^/         /'
