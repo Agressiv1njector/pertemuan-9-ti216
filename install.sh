@@ -70,6 +70,18 @@ else
   die "Folder lab tidak ditemukan di $SCRIPT_DIR (install.sh harus di root pertemuan-9-ti216)"
 fi
 
+# Deteksi perintah Compose: plugin `docker compose` dulu, lalu standalone `docker-compose`
+detect_compose() {
+  if docker compose version >/dev/null 2>&1; then
+    COMPOSE=(docker compose); return 0
+  fi
+  if command -v docker-compose >/dev/null 2>&1 && docker-compose version >/dev/null 2>&1; then
+    COMPOSE=(docker-compose); return 0
+  fi
+  return 1
+}
+COMPOSE=()
+
 # ------------------------------------------------------------------ --down
 if [ "$DOWN" = 1 ]; then
   echo "================================================================"
@@ -79,12 +91,16 @@ if [ "$DOWN" = 1 ]; then
   DC=()
   if ! docker info >/dev/null 2>&1; then
     DC=("${SUDO_D[@]}")
-    warn "hak docker belum aktif -> memakai 'sudo docker' sementara"
+    warn "hak docker belum aktif -> memakai 'sudo' sementara"
+  fi
+  if ! detect_compose; then
+    warn "Docker Compose belum terpasang - jalankan 'bash install.sh --all' dulu untuk install otomatis"
+    exit 1
   fi
   for dir in "$LAB1" "$LAB2"; do
     name="$(basename "$dir")"
     info "Mematikan $name ($dir) ..."
-    if (cd "$dir" && "${DC[@]}" docker compose down -v --remove-orphans >/dev/null 2>&1); then
+    if (cd "$dir" && "${DC[@]}" "${COMPOSE[@]}" down -v --remove-orphans >/dev/null 2>&1); then
       ok "$name mati"
     else
       warn "$name gagal dimatikan (mungkin memang sudah mati)"
@@ -127,16 +143,30 @@ else
   ok "Docker sudah ada: $(docker --version)"
 fi
 
-info "3/6  Install Docker Compose plugin..."
-if ! docker compose version >/dev/null 2>&1; then
+info "3/6  Install Docker Compose (adaptive)..."
+if ! detect_compose; then
+  info "     coba: apt install docker-compose-plugin ..."
   "${SUDO[@]}" apt-get install -y -qq docker-compose-plugin docker-buildx-plugin >/dev/null 2>&1 || true
 fi
-if docker compose version >/dev/null 2>&1; then
-  ok "$(docker compose version --short 2>/dev/null || echo 'docker compose OK')"
-elif command -v docker-compose >/dev/null 2>&1; then
-  warn "pakai 'docker-compose' (v2 standalone) karena plugin 'docker compose' tidak ada"
+if ! detect_compose; then
+  info "     plugin gagal -> coba: apt install docker-compose ..."
+  "${SUDO[@]}" apt-get install -y -qq docker-compose >/dev/null 2>&1 || true
+fi
+if ! detect_compose; then
+  info "     apt gagal -> unduh binary standalone docker-compose ..."
+  VER=$(curl -fsSL https://api.github.com/repos/docker/compose/releases/latest 2>/dev/null \
+        | grep -m1 '"tag_name"' | sed 's/.*"v\([^"]*\)".*/\1/' || true)
+  if [ -n "${VER:-}" ]; then
+    curl -fsSL "https://github.com/docker/compose/releases/download/v${VER}/docker-compose-$(uname -s)-$(uname -m)" \
+      -o /tmp/opencode-docker-compose 2>/dev/null \
+      && "${SUDO[@]}" install -m 755 /tmp/opencode-docker-compose /usr/local/bin/docker-compose 2>/dev/null \
+      && rm -f /tmp/opencode-docker-compose || true
+  fi
+fi
+if detect_compose; then
+  ok "Compose siap: ${COMPOSE[*]}  ($(${COMPOSE[@]} version --short 2>/dev/null || echo OK))"
 else
-  die "Docker Compose tidak tersedia - jalankan: ${SUDO[*]} apt install docker-compose-plugin"
+  die "Docker Compose tidak tersedia. Coba manual: ${SUDO[*]} apt install docker-compose-plugin"
 fi
 
 info "4/6  Aktifkan service docker + grup user..."
@@ -159,7 +189,7 @@ if ! docker info >/dev/null 2>&1; then
   fi
 fi
 
-compose() { (cd "$1" && "${DC_PREFIX[@]}" docker compose "${@:2}"); }
+compose() { (cd "$1" && "${DC_PREFIX[@]}" "${COMPOSE[@]}" "${@:2}"); }
 
 info "5/6  Verifikasi environment..."
 "${DC_PREFIX[@]}" docker info --format '    Docker daemon: {{.ServerVersion}}' >/dev/null 2>&1 && ok "Docker daemon aktif" || die "Docker daemon tidak bisa diakses"
@@ -175,10 +205,10 @@ run_lab() {
   info "6/6  Menyiapkan $name ..."
   if [ "$FORCE" = 1 ]; then
     info "     --force: reset container/volume/image lab ini"
-    (cd "$dir" && "${DC_PREFIX[@]}" docker compose down -v --rmi local --remove-orphans >/dev/null 2>&1) || true
+    (cd "$dir" && "${DC_PREFIX[@]}" "${COMPOSE[@]}" down -v --rmi local --remove-orphans >/dev/null 2>&1) || true
     rm -f "$dir"/.shell_history "$dir"/output_*.txt 2>/dev/null || true
   fi
-  compose "$dir" up -d --build --force-recreate || die "$name gagal dibangun - cek log: cd $dir && docker compose logs"
+  compose "$dir" up -d --build --force-recreate || die "$name gagal dibangun - cek log: cd $dir && ${COMPOSE[*]} logs"
   compose "$dir" ps | sed 's/^/    /'
 
   # tunggu siap
@@ -216,6 +246,6 @@ echo "     $LAB1/evidence/php2shell-hasil-uji.txt"
 echo "     $LAB2/evidence/react2shell-hasil-uji.txt"
 echo " • Tool php2shell: $LAB1/tools/php2shell.py (exploit / shell / scan)"
 echo " • Isi lembar jawaban: cp LEMBAR-JAWABAN.md LEMBAR-JAWABAN-<NIM>.md"
-echo " • Matikan lab: bash install.sh --down   (atau cd <lab> && docker compose down -v)"
+echo " • Matikan lab: bash install.sh --down   (atau cd <lab> && ${COMPOSE[*]} down -v)"
 echo " • Reset total:  ./install.sh --force"
 echo "================================================================"
