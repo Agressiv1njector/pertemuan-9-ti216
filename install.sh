@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Paksa bash bila script dijalankan lewat `sh install.sh`
+if [ -z "${BASH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
 # =====================================================================
 # install.sh -- Paket Tugas Pertemuan 9 (php2shell + react2shell)
 # Jalankan di dalam VM Ubuntu:   bash install.sh
@@ -18,7 +20,7 @@
 # =====================================================================
 set -uo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 RUN_LAB1=0
 RUN_LAB2=0
@@ -41,7 +43,7 @@ die()  { err "$*"; exit 1; }
 
 # ------------------------------------------------------------------ help
 usage() {
-  sed -n '3,16p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '/^# ===/,/^# ===/p' "$0" | grep '^#' | sed 's/^# \{0,1\}//'
 }
 
 # ------------------------------------------------------------------ arg
