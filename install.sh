@@ -233,9 +233,26 @@ run_lab() {
   echo
   info "6/6  Menyiapkan $name ..."
   if [ "$FORCE" = 1 ]; then
-    info "     --force: reset container/volume/image lab ini"
+    info "     --force: bersihkan container/volume/image/network/cache lama"
     (cd "$dir" && "${DC_PREFIX[@]}" "${COMPOSE[@]}" down -v --rmi local --remove-orphans >/dev/null 2>&1) || true
+    # container orphan (nama tetap) + image lama + network
+    case "$name" in
+      *php2shell*)
+        "${DC_PREFIX[@]}" docker rm -f tugas9-php2shell >/dev/null 2>&1 || true
+        "${DC_PREFIX[@]}" docker rmi -f php2shell-php2shell:latest >/dev/null 2>&1 || true
+        "${DC_PREFIX[@]}" docker network rm php2shell_default >/dev/null 2>&1 || true
+        ;;
+      *react2shell*)
+        "${DC_PREFIX[@]}" docker rm -f tugas9-react2shell >/dev/null 2>&1 || true
+        "${DC_PREFIX[@]}" docker rmi -f react2shell-nextjs-vuln:latest >/dev/null 2>&1 || true
+        "${DC_PREFIX[@]}" docker network rm react2shell_default >/dev/null 2>&1 || true
+        # node_modules/.next di bind-mount bisa bentrok dengan image baru
+        rm -rf "$dir"/app/node_modules "$dir"/app/.next 2>/dev/null || true
+        ;;
+    esac
+    "${DC_PREFIX[@]}" docker builder prune -f >/dev/null 2>&1 || true
     rm -f "$dir"/.shell_history "$dir"/output_*.txt 2>/dev/null || true
+    ok "     cleanup selesai"
   fi
   if [ "$FORCE" = 0 ] && [ -n "$(compose "$dir" ps -q 2>/dev/null)" ]; then
     ok "     $name sudah berjalan -> build dilewati"
