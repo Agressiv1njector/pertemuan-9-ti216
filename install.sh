@@ -123,25 +123,44 @@ echo " Lab1: php2shell (:8090)  |  Lab 2: react2shell (:3005)"
 echo " Mode: lab1=$RUN_LAB1 lab2=$RUN_LAB2 force=$FORCE test=$RUN_TEST"
 echo "================================================================"
 
-# ------------------------------------------------------- 1. dependency
+# ------------------------------------------------------- 0. cek instalasi lama
 echo
-info "1/6  Install dependency sistem (butuh internet)..."
-"${SUDO[@]}" apt-get update -qq || die "apt update gagal - cek koneksi internet VM"
-DEBIAN_FRONTEND=noninteractive "${SUDO[@]}" apt-get install -y -qq \
-  ca-certificates curl git python3 python3-pip python3-requests python3-urllib3 \
-  apt-transport-https gnupg >/dev/null || die "install paket dasar gagal"
+info "0/6  Cek instalasi yang sudah ada..."
+NEED_BASE=0
+for c in curl git python3; do command -v "$c" >/dev/null 2>&1 || NEED_BASE=1; done
+python3 -c 'import requests, urllib3' 2>/dev/null || NEED_BASE=1
+HAVE_DOCKER=0; command -v docker >/dev/null 2>&1 && HAVE_DOCKER=1
+HAVE_COMPOSE=0; detect_compose && HAVE_COMPOSE=1
+[ "$NEED_BASE" = 0 ] && ok "dependency sistem sudah ada -> dilewati" || info "dependency sistem belum lengkap"
+[ "$HAVE_DOCKER" = 1 ] && ok "Docker sudah ada -> dilewati" || info "Docker belum ada"
+[ "$HAVE_COMPOSE" = 1 ] && ok "Compose sudah ada (${COMPOSE[*]}) -> dilewati" || info "Compose belum ada"
+[ "$FORCE" = 1 ] && warn "--force: instalasi ulang dipaksa"
 
-# Pastikan modul Python yang dipakai kedua tool tersedia (apt dulu, pip sebagai fallback)
-if ! python3 -c 'import requests, urllib3' 2>/dev/null; then
-  warn "modul requests/urllib3 belum ada -> pip install ..."
-  "${SUDO[@]}" python3 -m pip install --quiet --break-system-packages requests urllib3 2>/dev/null \
-    || python3 -m pip install --quiet --user --break-system-packages requests urllib3 2>/dev/null \
-    || die "gagal install requests/urllib3 lewat pip"
+# ------------------------------------------------------- 1. dependency
+if [ "$NEED_BASE" = 0 ] && [ "$FORCE" = 0 ]; then
+  ok "1/6  Dependency sistem OK (tidak install ulang)"
+else
+  echo
+  info "1/6  Install dependency sistem (butuh internet)..."
+  "${SUDO[@]}" apt-get update -qq || die "apt update gagal - cek koneksi internet VM"
+  DEBIAN_FRONTEND=noninteractive "${SUDO[@]}" apt-get install -y -qq \
+    ca-certificates curl git python3 python3-pip python3-requests python3-urllib3 \
+    apt-transport-https gnupg >/dev/null || die "install paket dasar gagal"
+
+  # Pastikan modul Python yang dipakai kedua tool tersedia (apt dulu, pip sebagai fallback)
+  if ! python3 -c 'import requests, urllib3' 2>/dev/null; then
+    warn "modul requests/urllib3 belum ada -> pip install ..."
+    "${SUDO[@]}" python3 -m pip install --quiet --break-system-packages requests urllib3 2>/dev/null \
+      || python3 -m pip install --quiet --user --break-system-packages requests urllib3 2>/dev/null \
+      || die "gagal install requests/urllib3 lewat pip"
+  fi
+  ok "1/6  Dependency sistem terpasang (requests: $(python3 -c 'import requests;print(requests.__version__)'))"
 fi
-ok "paket dasar terpasang (requests: $(python3 -c 'import requests;print(requests.__version__)'))"
 
-info "2/6  Install Docker Engine..."
-if ! command -v docker >/dev/null 2>&1; then
+info "2/6  Docker Engine..."
+if [ "$HAVE_DOCKER" = 1 ] && [ "$FORCE" = 0 ]; then
+  ok "2/6  Docker sudah terpasang -> dilewati"
+elif ! command -v docker >/dev/null 2>&1; then
   if ! "${SUDO[@]}" apt-get install -y -qq docker.io >/dev/null 2>&1; then
     warn "apt docker.io gagal -> memakai installer resmi get.docker.com"
     curl -fsSL https://get.docker.com | "${SUDO[@]}" sh >/dev/null || die "install Docker gagal"
@@ -151,8 +170,10 @@ else
   ok "Docker sudah ada: $(docker --version)"
 fi
 
-info "3/6  Install Docker Compose (adaptive)..."
-if ! detect_compose; then
+info "3/6  Docker Compose (adaptive)..."
+if [ "$HAVE_COMPOSE" = 1 ] && [ "$FORCE" = 0 ]; then
+  ok "3/6  Compose sudah tersedia (${COMPOSE[*]}) -> dilewati"
+elif ! detect_compose; then
   info "     coba: apt install docker-compose-plugin ..."
   "${SUDO[@]}" apt-get install -y -qq docker-compose-plugin docker-buildx-plugin >/dev/null 2>&1 || true
 fi
@@ -216,7 +237,11 @@ run_lab() {
     (cd "$dir" && "${DC_PREFIX[@]}" "${COMPOSE[@]}" down -v --rmi local --remove-orphans >/dev/null 2>&1) || true
     rm -f "$dir"/.shell_history "$dir"/output_*.txt 2>/dev/null || true
   fi
-  compose "$dir" up -d --build --force-recreate || die "$name gagal dibangun - cek log: cd $dir && ${COMPOSE[*]} logs"
+  if [ "$FORCE" = 0 ] && [ -n "$(compose "$dir" ps -q 2>/dev/null)" ]; then
+    ok "     $name sudah berjalan -> build dilewati"
+  else
+    compose "$dir" up -d --build --force-recreate || die "$name gagal dibangun - cek log: cd $dir && ${COMPOSE[*]} logs"
+  fi
   compose "$dir" ps | sed 's/^/    /'
 
   # tunggu siap
