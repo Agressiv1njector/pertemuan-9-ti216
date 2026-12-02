@@ -127,8 +127,10 @@ echo "================================================================"
 echo
 info "0/6  Cek instalasi yang sudah ada..."
 NEED_BASE=0
-for c in curl git python3; do command -v "$c" >/dev/null 2>&1 || NEED_BASE=1; done
-python3 -c 'import requests, urllib3' 2>/dev/null || NEED_BASE=1
+for c in curl git python3 base64 timeout ps zip nc grep sed; do
+  command -v "$c" >/dev/null 2>&1 || NEED_BASE=1
+done
+python3 -c 'import requests, urllib3, importlib.util, readline' 2>/dev/null || NEED_BASE=1
 HAVE_DOCKER=0; command -v docker >/dev/null 2>&1 && HAVE_DOCKER=1
 HAVE_COMPOSE=0; detect_compose && HAVE_COMPOSE=1
 [ "$NEED_BASE" = 0 ] && ok "dependency sistem sudah ada -> dilewati" || info "dependency sistem belum lengkap"
@@ -144,8 +146,10 @@ else
   info "1/6  Install dependency sistem (butuh internet)..."
   "${SUDO[@]}" apt-get update || die "apt update gagal - cek koneksi internet VM"
   DEBIAN_FRONTEND=noninteractive "${SUDO[@]}" apt-get install -y \
-    ca-certificates curl git python3 python3-pip python3-requests python3-urllib3 \
-    apt-transport-https gnupg || die "install paket dasar gagal"
+    ca-certificates curl git wget python3 python3-pip python3-requests python3-urllib3 \
+    apt-transport-https gnupg \
+    coreutils procps grep sed findutils zip unzip netcat-openbsd \
+    || die "install paket dasar gagal"
 
   # Pastikan modul Python yang dipakai kedua tool tersedia (apt dulu, pip sebagai fallback)
   if ! python3 -c 'import requests, urllib3' 2>/dev/null; then
@@ -222,7 +226,7 @@ compose() { (cd "$1" && "${DC_PREFIX[@]}" "${COMPOSE[@]}" "${@:2}"); }
 
 info "5/6  Verifikasi environment..."
 "${DC_PREFIX[@]}" docker info --format '    Docker daemon: {{.ServerVersion}}' >/dev/null 2>&1 && ok "Docker daemon aktif" || die "Docker daemon tidak bisa diakses"
-python3 -c "import requests, urllib3, importlib.util" 2>/dev/null && ok "python requests + urllib3 + importlib.util siap" || die "modul python belum ada - jalankan: ${SUDO[*]} apt install python3-requests python3-urllib3"
+python3 -c "import requests, urllib3, importlib.util, readline" 2>/dev/null && ok "python requests + urllib3 + importlib.util + readline siap" || die "modul python belum ada - jalankan: ${SUDO[*]} apt install python3-requests python3-urllib3"
 
 # Cek kedua tool Python benar-benar bisa dijalankan (bukan cuma modul import)
 for tool in "$LAB1/tools/php2shell.py" "$LAB2/tools/react2shell.py"; do
