@@ -24,7 +24,7 @@ CVEs   : CVE-2026-109618  ·  CVE-2026-109619
   Standalone - auto-installs requirements, no setup needed.
 """
 
-import importlib, subprocess, sys, os
+import importlib, importlib.util, subprocess, sys, os
 
 _DEPS = [("requests", "requests>=2.28.0"), ("urllib3", "urllib3>=1.26.0")]
 
@@ -36,9 +36,14 @@ def _bootstrap():
     for pkg in missing:
         _raw_print(f"    ↳ pip install {pkg}", "90")
         r = subprocess.call(
-            [sys.executable, "-m", "pip", "install", "--quiet", pkg],
+            [sys.executable, "-m", "pip", "install", "--quiet", "--break-system-packages", pkg],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
+        if r != 0:
+            r = subprocess.call(
+                [sys.executable, "-m", "pip", "install", "--quiet", "--user", "--break-system-packages", pkg],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
         if r != 0:
             _raw_print(f"  ✗ Could not install {pkg}. Run:  pip install {pkg}", "91")
             sys.exit(1)

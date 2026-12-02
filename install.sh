@@ -222,7 +222,20 @@ compose() { (cd "$1" && "${DC_PREFIX[@]}" "${COMPOSE[@]}" "${@:2}"); }
 
 info "5/6  Verifikasi environment..."
 "${DC_PREFIX[@]}" docker info --format '    Docker daemon: {{.ServerVersion}}' >/dev/null 2>&1 && ok "Docker daemon aktif" || die "Docker daemon tidak bisa diakses"
-python3 -c "import requests, urllib3" 2>/dev/null && ok "python requests + urllib3 siap" || die "modul python belum ada - jalankan: ${SUDO[*]} apt install python3-requests python3-urllib3"
+python3 -c "import requests, urllib3, importlib.util" 2>/dev/null && ok "python requests + urllib3 + importlib.util siap" || die "modul python belum ada - jalankan: ${SUDO[*]} apt install python3-requests python3-urllib3"
+
+# Cek kedua tool Python benar-benar bisa dijalankan (bukan cuma modul import)
+for tool in "$LAB1/tools/php2shell.py" "$LAB2/tools/react2shell.py"; do
+  if python3 "$tool" --help >/dev/null 2>&1; then
+    ok "tool OK: $tool"
+  else
+    warn "tool gagal dijalankan: $tool -> coba install dependency"
+    "${SUDO[@]}" python3 -m pip install --break-system-packages requests urllib3 >/dev/null 2>&1 || true
+    python3 "$tool" --help >/dev/null 2>&1 || die "tool tetap gagal: $tool (lihat error di atas dengan: python3 $tool --help)"
+    ok "tool OK setelah install dependency: $tool"
+  fi
+done
+
 [ -f "$LAB1/docker-compose.yml" ] || die "docker-compose.php2shell tidak ditemukan di $LAB1"
 [ -f "$LAB2/docker-compose.yml" ] || die "docker-compose react2shell tidak ditemukan di $LAB2"
 ok "struktur paket valid"
